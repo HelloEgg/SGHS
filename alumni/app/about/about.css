@@ -1,0 +1,125 @@
+.about-wrap {
+  width: min(1080px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 62px 0 85px;
+}
+.about-heading {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 28px;
+  margin-bottom: 32px;
+}
+.about-heading h1 {
+  font:
+    650 clamp(40px, 5vw, 62px) / 1.25 "Journal Serif",
+    Batang,
+    serif;
+  letter-spacing: -0.065em;
+  margin: 8px 0 0;
+}
+.about-heading > p:last-child:not(:first-child) {
+  color: #5b6b61;
+  margin: 13px 0 0;
+}
+.greeting-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: clamp(30px, 5vw, 75px);
+  align-items: start;
+}
+.greeting-grid figure {
+  margin: 0;
+}
+.greeting-grid figure img {
+  width: 100%;
+  aspect-ratio: 1.2;
+  object-fit: cover;
+  filter: saturate(0.77);
+}
+.greeting-grid figcaption {
+  margin-top: 8px;
+  color: #637368;
+  font-size: 12px;
+}
+.greeting-grid article h2 {
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.06em;
+  margin: 0 0 20px;
+}
+.greeting-grid article p,
+.charter-list p {
+  font-size: 16px;
+  line-height: 1.9;
+  color: #47594f;
+}
+.greeting-grid article .greeting-sign {
+  color: var(--ink);
+  font-weight: 650;
+}
+.article-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid #697b65;
+  padding-bottom: 5px;
+  font-size: 14px;
+  font-weight: 650;
+  margin-top: 17px;
+}
+.charter-page {
+  max-width: 900px;
+}
+.charter-notice {
+  border-left: 3px solid #ae8f51;
+  padding: 15px 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  background: #efeee5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.charter-notice strong {
+  white-space: nowrap;
+}
+.charter-list section {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--rule);
+  padding: 22px 0;
+}
+.charter-list section > span {
+  color: #7a673e;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  padding-top: 4px;
+}
+.charter-list h2 {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.charter-list p {
+  font-size: 15px;
+  margin: 7px 0 0;
+}
+@media (max-width: 680px) {
+  .about-wrap {
+    width: calc(100% - 38px);
+    padding: 40px 0 55px;
+  }
+  .greeting-grid {
+    grid-template-columns: 1fr;
+  }
+  .greeting-grid figure img {
+    aspect-ratio: 1.8;
+  }
+  .charter-notice {
+    display: block;
+  }
+  .charter-notice strong {
+    display: block;
+    margin-bottom: 3px;
+  }
+}

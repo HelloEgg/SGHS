@@ -1,0 +1,8 @@
+# Local Worker environment. Copy to .dev.vars before use.
+# Enable only for loopback dev with Sites mock sign-in, or behind Sites identity verification.
+SITES_TRUST_IDENTITY=false
+ADMIN_EMAILS=
+OPENAI_API_KEY=
+OPENAI_MODEL=
+TOSS_CLIENT_KEY=
+TOSS_SECRET_KEY=

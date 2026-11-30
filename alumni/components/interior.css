@@ -1,0 +1,308 @@
+.interior {
+  --interior-ink: var(--ink, #172f29);
+  --interior-muted: #58645e;
+  --interior-rule: var(--rule, #dbdbd1);
+  --interior-gold: #957334;
+  min-height: 74vh;
+  background: var(--paper, #f8f7f2);
+  color: var(--interior-ink);
+}
+.interior-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px clamp(21px, 5.8vw, 78px) 96px;
+}
+.interior-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--interior-muted);
+  font-size: 12px;
+}
+.interior-crumb a {
+  text-decoration: none;
+  color: inherit;
+}
+.interior-crumb a:hover {
+  text-decoration: underline;
+}
+.interior-heading {
+  padding: clamp(44px, 6vw, 84px) 0 30px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--interior-rule);
+}
+.interior-eyebrow {
+  color: var(--interior-gold);
+  font:
+    700 11px/1.3 Arial,
+    sans-serif;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+.interior-heading h1 {
+  margin: 13px 0 0;
+  font-size: clamp(34px, 5.2vw, 64px);
+  line-height: 1.2;
+  letter-spacing: -0.065em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.interior-heading p {
+  margin: 17px 0 0;
+  max-width: 720px;
+  color: var(--interior-muted);
+  line-height: 1.75;
+  word-break: keep-all;
+}
+.interior-panel {
+  border: 1px solid var(--interior-rule);
+  background: #fff;
+  padding: clamp(21px, 4vw, 38px);
+}
+.interior-panel h2,
+.interior-form h2 {
+  font-size: clamp(19px, 2vw, 25px);
+  margin: 0 0 16px;
+  letter-spacing: -0.045em;
+}
+.interior-panel p {
+  line-height: 1.7;
+}
+.interior .interior-form {
+  display: grid;
+  gap: 22px;
+}
+.interior .interior-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.interior-form label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--interior-ink);
+}
+.interior-form
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #bac6be;
+  border-radius: 3px;
+  padding: 10px 12px;
+  color: var(--interior-ink);
+  background: white;
+  font: inherit;
+  font-weight: 400;
+}
+.interior-form textarea {
+  resize: vertical;
+}
+.interior-form input[readonly] {
+  background: #f1f3ed !important;
+  color: var(--interior-muted) !important;
+}
+.interior :is(a, button, input, textarea, select, summary):focus-visible {
+  outline: 3px solid #9f7a3e;
+  outline-offset: 2px;
+}
+.interior .interior-primary,
+.interior .interior-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 11px 19px;
+  min-height: 44px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+}
+.interior .interior-primary {
+  background: var(--interior-ink);
+  color: white;
+  border: 1px solid var(--interior-ink);
+}
+.interior .interior-secondary {
+  background: transparent;
+  color: var(--interior-ink);
+  border: 1px solid #aab7ae;
+}
+.interior .interior-primary:hover {
+  background: #31463c;
+}
+.interior .interior-secondary:hover {
+  background: #eff3ed;
+}
+.interior button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.interior-feedback {
+  color: #5d4431;
+  padding: 12px 14px;
+  border-left: 3px solid #b29a60;
+  background: #f7f4ea;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.member-stack {
+  display: grid;
+  gap: 22px;
+  max-width: 800px;
+}
+.member-stack p,
+.admin-list p {
+  margin: 0;
+}
+.member-title {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.member-help {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--interior-muted);
+}
+.member-section {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--interior-rule);
+}
+.member-section h2 {
+  margin: 0;
+}
+.member-row,
+.admin-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.member-education {
+  display: grid;
+  gap: 11px;
+  padding: 14px 0;
+  border-top: 1px solid var(--interior-rule);
+}
+.member-education:first-of-type {
+  border: none;
+  padding-top: 0;
+}
+.interior .member-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  font-weight: 600;
+  line-height: 1.65;
+}
+.member-check input {
+  width: 17px;
+  height: 17px;
+  margin-top: 4px;
+  accent-color: var(--interior-ink);
+  flex-shrink: 0;
+}
+.member-check .member-help {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.member-details {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.member-details > div {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 12px;
+}
+.member-details dt {
+  color: var(--interior-muted);
+  font-size: 13px;
+}
+.member-details dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.admin-console {
+  display: grid;
+  gap: 20px;
+}
+.admin-tabs {
+  gap: 6px;
+  padding-bottom: 4px;
+}
+.admin-tabs button {
+  padding: 8px 13px;
+  border: 1px solid var(--interior-rule);
+  border-radius: 30px;
+  color: var(--interior-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.admin-tabs button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--interior-ink);
+  border-color: var(--interior-ink);
+}
+.admin-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-section-head select {
+  border: 1px solid var(--interior-rule);
+  border-radius: 3px;
+  padding: 7px 10px;
+  color: var(--interior-ink);
+  background: #fff;
+}
+.admin-list {
+  display: grid;
+  gap: 12px;
+}
+.admin-item {
+  display: grid;
+  gap: 14px;
+}
+.admin-item summary {
+  cursor: pointer;
+}
+.admin-item .member-row {
+  margin-top: 10px;
+}
+.admin-item p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .interior-wrap {
+    padding-top: 20px;
+    padding-bottom: 64px;
+  }
+  .interior .interior-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .interior-heading {
+    margin-bottom: 24px;
+  }
+}
