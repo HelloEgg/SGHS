@@ -7,7 +7,10 @@ export type NewsSummary = {
   image: string | null;
 };
 
-export type Article = NewsSummary & { body: string };
+export type Article = NewsSummary & {
+  body: string;
+  photos?: { url: string; alt: string }[];
+};
 
 export const evergreenArticles: Article[] = [
   {

@@ -15,6 +15,13 @@
       "when": 1796013459947,
       "tag": "0001_member_field_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796014309287,
+      "tag": "0002_news_photos",
+      "breakpoints": true
     }
   ]
 }

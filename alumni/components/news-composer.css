@@ -1,0 +1,88 @@
+.news-composer > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.news-composer form {
+  margin-top: 20px;
+}
+.composer-fields,
+.composer-attachments {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.composer-fields {
+  display: grid;
+  gap: 22px;
+}
+.composer-attachments legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.composer-attachments legend small {
+  color: var(--interior-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+.composer-attachments .member-help {
+  margin: 5px 0 12px;
+}
+.interior-form .composer-file-picker[type="file"] {
+  display: none !important;
+}
+.composer-photos {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.composer-photos li {
+  padding: 12px;
+  border: 1px solid var(--interior-rule);
+  border-radius: 4px;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.composer-photo-head {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.composer-thumbnail {
+  display: block;
+  width: 84px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.composer-photo-head strong {
+  display: block;
+  font-size: 14px;
+}
+.composer-photo-head span {
+  display: block;
+  font-size: 13px;
+  color: var(--interior-muted);
+  overflow-wrap: anywhere;
+}
+.composer-photo-actions {
+  display: flex;
+  gap: 10px;
+}
+.composer-photo-actions button {
+  min-height: 30px;
+  color: var(--interior-ink);
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

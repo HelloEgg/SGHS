@@ -1,4 +1,5 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { StoredNewsPhoto } from "@/lib/news-photos";
 
 export const newsArticles = sqliteTable(
   "news_articles",
@@ -9,6 +10,8 @@ export const newsArticles = sqliteTable(
     summary: text("summary").notNull(),
     body: text("body").notNull(),
     publishedAt: text("published_at").notNull(),
+    photos: text("photos", { mode: "json" }).$type<StoredNewsPhoto[]>(),
+    publishHash: text("publish_hash"),
   },
   (table) => [index("news_date_idx").on(table.publishedAt)],
 );

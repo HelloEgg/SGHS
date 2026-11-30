@@ -120,6 +120,25 @@ const nextLinks: Record<string, { label: string; url: string }> = {
   "donation-guide": { label: "기부하기", url: "/donate" },
 };
 
+function ArticlePhoto({
+  photo,
+  index,
+}: {
+  photo: { url: string; alt: string };
+  index: number;
+}) {
+  return (
+    <figure className="svc-article-photo">
+      <img
+        src={photo.url}
+        alt={photo.alt || `소식 첨부 사진 ${index + 1}`}
+        loading={index === 0 ? "eager" : "lazy"}
+      />
+      {photo.alt && <figcaption aria-hidden="true">{photo.alt}</figcaption>}
+    </figure>
+  );
+}
+
 export function NewsArticle({ id }: { id: string }) {
   const guide = evergreenArticles.find((item) => item.id === id);
   const [article, setArticle] = useState<Article | undefined>(guide);
@@ -144,6 +163,7 @@ export function NewsArticle({ id }: { id: string }) {
     return () => controller.abort();
   }, [guide, id, retry]);
   const link = nextLinks[id];
+  const photos = article?.photos ?? [];
   return (
     <InteriorPage
       eyebrow={article?.category || "ALUMNI NEWS"}
@@ -159,11 +179,18 @@ export function NewsArticle({ id }: { id: string }) {
               {articleDate(article.publishedAt)}
             </time>
           </div>
-          {article.image && (
-            <img className="svc-article-image" src={article.image} alt="" />
+          {photos.length ? (
+            <ArticlePhoto photo={photos[0]} index={0} />
+          ) : (
+            article.image && (
+              <img className="svc-article-image" src={article.image} alt="" />
+            )
           )}
           {article.body.split(/\n\s*\n/).map((p, i) => (
             <p key={i}>{p}</p>
+          ))}
+          {photos.slice(1).map((photo, index) => (
+            <ArticlePhoto key={photo.url} photo={photo} index={index + 1} />
           ))}
           {link && (
             <a className="svc-button" href={link.url}>

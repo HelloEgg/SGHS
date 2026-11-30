@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import type { Member } from "@/db/schema";
 import type { contacts, donations, newsArticles } from "@/db/services";
 import type { MemberStatus } from "@/lib/member-profile";
 import { errorMessage, requestJson } from "./services/api";
+import { NewsComposer } from "./NewsComposer";
 
 type Tab = "members" | "news" | "contacts" | "donations";
 type Contact = typeof contacts.$inferSelect;
@@ -48,73 +49,6 @@ function dateLabel(value: string) {
     ? value
     : date.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
 }
-function NewsComposer({ onPublished }: { onPublished: () => void }) {
-  const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form).entries());
-    setSaving(true);
-    setMessage("");
-    try {
-      await requestJson("/api/admin/news", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
-      });
-      form.reset();
-      setMessage("동문회 소식을 게시했습니다.");
-      onPublished();
-    } catch (e) {
-      setMessage(errorMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <details className="interior-panel">
-      <summary>새 소식 작성</summary>
-      <form
-        className="interior-form"
-        onSubmit={publish}
-        style={{ marginTop: 20 }}
-      >
-        <label>
-          제목
-          <input name="title" maxLength={120} required />
-        </label>
-        <label>
-          분류
-          <input
-            name="category"
-            defaultValue="동문회 소식"
-            maxLength={20}
-            required
-          />
-        </label>
-        <label>
-          요약
-          <textarea name="summary" maxLength={200} rows={2} required />
-        </label>
-        <label>
-          본문
-          <textarea name="body" maxLength={8000} rows={7} required />
-        </label>
-        <button className="interior-primary" disabled={saving}>
-          {saving ? "게시 중…" : "공개 게시"}
-        </button>
-        {message && (
-          <p className="interior-feedback" role="status">
-            {message}
-          </p>
-        )}
-      </form>
-    </details>
-  );
-}
-
 function Records({ tab }: { tab: Tab }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<MemberStatus>("pending");

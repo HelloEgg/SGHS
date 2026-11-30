@@ -18,11 +18,12 @@ npm run install:ci
 npm run build
 ```
 
-처음 빌드하면 로컬 D1 바인딩이 적힌 `dist/server/wrangler.json`이 생성됩니다. 새 로컬 DB에는 다음 두 마이그레이션을 순서대로 한 번씩 적용합니다. 초기 버전의 DB를 사용 중이라면 두 번째 명령만 실행합니다.
+처음 빌드하면 로컬 D1·R2 바인딩이 적힌 `dist/server/wrangler.json`이 생성됩니다. 새 로컬 DB에는 아래 마이그레이션을 순서대로 한 번씩 적용합니다. 기존 DB에서는 아직 적용하지 않은 파일부터 실행합니다.
 
 ```sh
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_closed_blizzard.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_member_field_visibility.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_news_photos.sql
 ```
 
 로컬 설정 파일을 만들고 개발 서버를 시작합니다. 복사 명령은 이미 존재하는 설정 파일을 보호합니다.
@@ -69,10 +70,13 @@ npm run dev
 
 회원 신청·공개 설정, 문의, 기부, 관리자 게시물, 요청 횟수 제한에 D1 바인딩 `DB`를 사용합니다. [테이블 정의](db/schema.ts)와 [서비스 테이블](db/services.ts)을 바꾸면 `npm run db:generate`로 새 SQL을 생성하고 로컬 DB에 적용해 확인합니다. 첫 마이그레이션에 사용한 명령의 `--file` 인수를 새 파일 경로로 바꿉니다. 생성된 SQL과 `drizzle/meta/`를 함께 버전 관리합니다.
 
+동문회 소식에 첨부한 사진은 R2 바인딩 `BUCKET`에 저장합니다. 게시물별 사진 순서와 대체 텍스트는 D1에 저장합니다.
+
 운영 배포는 이 디렉터리의 [.openai/hosting.json](.openai/hosting.json)에 연결된 Sites 프로젝트에서 진행합니다. 다음 릴리스는 로컬 시크릿 파일이 없는 작업 사본에서 빌드하고, 동일 소스로 만든 버전을 저장해 배포합니다. Sites가 운영 D1에 대기 중인 마이그레이션을 적용합니다. GitHub 코드 공개와 운영 버전 배포는 별도로 진행합니다.
 
 ## 콘텐츠와 자료
 
+- [관리자 페이지](https://sghs-alumni-journal.cozy-cod-5480.chatgpt.site/admin)의 **동문회 소식 → 새 소식 작성 → 사진 추가**에서 JPEG(`.jpg`, `.jpeg`, `.jfif`), PNG, WebP 사진을 최대 5장까지 첨부할 수 있습니다. 한 장은 5 MiB, 합계는 15 MiB까지입니다. 첫 사진은 홈페이지와 소식 목록의 대표 사진으로 표시됩니다. 글을 열면 첨부한 사진과 설명을 모두 볼 수 있습니다.
 - 학교 사진과 로고는 제공받은 원본을 사용했습니다. 스크롤 로고 연출은 [입장 화면](components/BrandEntrance.tsx)에서 수정할 수 있습니다.
 - [정관 페이지](app/charter/page.tsx)는 공식 정관 원문이 전달될 때까지 홈페이지 운영 기준을 담은 초안을 표시합니다. [기본 안내 기사](lib/editorial.ts) 외에 운영진이 게시하는 새 소식은 DB에 저장됩니다.
 - 소식에 사용한 이미지는 내용을 설명하는 예시 사진입니다. [Pexels 267885](https://images.pexels.com/photos/267885/pexels-photo-267885.jpeg) · [Pexels 7972949](https://images.pexels.com/photos/7972949/pexels-photo-7972949.jpeg) · [Pexels 46274](https://images.pexels.com/photos/46274/pexels-photo-46274.jpeg)

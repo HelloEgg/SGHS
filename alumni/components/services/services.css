@@ -328,6 +328,15 @@
   object-fit: cover;
   margin: 0 0 2rem;
 }
+.svc-article-photo { margin: 0 0 2rem; }
+.svc-article-photo img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.svc-article-photo figcaption {
+  padding: 8px 0;
+  color: var(--svc-muted);
+  font-size: .86rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
 .svc-back {
   color: var(--svc-green);
   text-decoration: none;
