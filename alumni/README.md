@@ -45,6 +45,10 @@ npm run dev
 
 운영 값은 해당 Site의 서버 환경 변수·시크릿 설정에서 관리합니다. 공개 저장소에는 이름과 빈 값이 담긴 [예시 파일](.dev.vars.example)만 포함합니다.
 
+운영 국GPT의 키를 연결하려면 Codex에서 OpenAI Developers 플러그인을 활성화한 뒤 ‘서울국제고 동문회 국GPT에 운영 API 키를 연결해줘’라고 요청합니다. 키 발급을 승인하면 Codex가 Sites의 서버 시크릿 `OPENAI_API_KEY`에 저장하고 배포에 적용합니다. 키 문자열은 채팅에 입력할 필요가 없습니다.
+
+기존 키를 개인 PC에서 시험할 때는 Git이 무시하는 `.dev.vars`의 `OPENAI_API_KEY=` 뒤에 값을 입력하고 개발 서버를 다시 시작합니다. 이 파일은 로컬 서버에만 적용됩니다. GitHub에 올라가는 `.dev.vars.example`에는 빈 값만 둡니다.
+
 | 변수 | 운영 설정 |
 | --- | --- |
 | `SITES_TRUST_IDENTITY` | Sites가 인증 헤더를 검증하고 전달하는 운영 환경에서 `true`로 설정합니다. 외부 요청이 Worker에 직접 도달하는 호스팅에서는 비활성 상태를 유지합니다. |

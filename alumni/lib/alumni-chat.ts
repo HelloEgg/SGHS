@@ -1,6 +1,9 @@
 import { schoolMotto } from "@/lib/school";
 import {
   parseDirectoryQuery,
+  personCriteria,
+  looksLikePersonQuestion,
+  isKeywordLookup,
   searchAlumni,
   type SearchCriteria,
 } from "@/lib/alumni-search";
@@ -21,23 +24,73 @@ const schoolGuide =
   "\n출처 · 고입정보포털 " +
   schoolSource;
 const guideNotice = "현재 기본 안내와 동문 검색을 이용할 수 있습니다.";
+const directoryHeading = "동문 검색 결과\n";
 
 function isDirectoryRequest(question: string) {
-  return /(?:\d+\s*기|동문(?!회|\s*소식)|선배|후배|졸업생|동기|프로필|[가-힣]{2,4}\s*찾|누가)/u.test(
-    question,
-  );
+  return isKeywordLookup(question) ||
+    /(?:\d+\s*기|동문(?!회|\s*소식)|선배|후배|졸업생|동기|프로필)/u.test(question);
 }
 
-async function directoryReply(criteria: SearchCriteria) {
+function isProfileFollowup(question: string) {
+  const text = question.trim().replace(/[?!.？。！]+$/u, "").replace(/\s+/gu, "");
+  return /^(?:그럼|그러면)?(?:(?:그|이)(?:분|사람|동문)(?:은|는|이|의|께서는)?)?(?:몇기(?:야|지|예요|에요|인가요|세요|신가요)?|(?:직업|기수|프로필)(?:은|이|가)?(?:뭐야|뭐지|뭔가요|뭐예요|궁금해|알려줘|보여줘)?|(?:무슨|어떤)일(?:을)?(?:해|해요|하나요|하셔|하세요)|뭐하는(?:분|사람)(?:이야|인가요)|누구야|더알려줘)$/u.test(text);
+}
+
+function cohortRefinement(question: string) {
+  const match = question.trim().match(/^(?:(?:그럼|그중|그러면)\s*)?(?:제\s*)?(\d{1,3})\s*기(?:는|요|예요|에요|입니다|인\s*(?:분|사람))?[?!.？。！]*$/u);
+  return match && Number(match[1]) > 0 ? Number(match[1]) : null;
+}
+
+// Only reuse turns while the user is still asking about the same lookup.
+// A change of subject breaks the reference. Every follow-up queries D1 again.
+function previousLookup(messages: ChatMessage[]): SearchCriteria | null {
+  let criteria: SearchCriteria | null = null;
+  for (const turn of messages.slice(0, -1)) {
+    if (turn.role === "assistant") {
+      if (!turn.content.startsWith(directoryHeading)) criteria = null;
+      continue;
+    }
+    if (isProfileFollowup(turn.content)) continue;
+    const cohort = cohortRefinement(turn.content);
+    if (cohort && criteria) {
+      criteria = Object.assign({}, criteria, { cohort });
+      continue;
+    }
+    if (isKeywordLookup(turn.content)) criteria = parseDirectoryQuery(turn.content);
+    else criteria = personCriteria(turn.content) ??
+        (isDirectoryRequest(turn.content) ? parseDirectoryQuery(turn.content) : null);
+  }
+  return criteria;
+}
+
+async function directoryReply(criteria: SearchCriteria, followup = false) {
   const profiles = await searchAlumni(criteria);
   let reply =
     "일치하는 동문을 찾지 못했어요. 이름, 기수, 직업 또는 전공을 바꿔서 검색해 보세요.";
-  if (!criteria.cohort && !criteria.keywords.length)
+  if (!criteria.cohort && !criteria.keywords.length && !criteria.names?.length)
     reply =
       "찾고 싶은 동문의 이름, 기수, 직업 또는 전공을 알려주세요. 예를 들어 ‘3기 동문을 찾아줘’라고 말씀해 주세요.";
   if (profiles.length)
     reply = `검색 조건에 맞는 동문 ${profiles.length}명을 표시합니다. 프로필 공개에 동의한 동문만 볼 수 있어요.`;
-  return { reply, profiles, mode: "directory" };
+  if (profiles.length === 1) {
+    const profile = profiles[0];
+    reply = `${profile.name} 동문은 서울국제고 ${profile.cohort}기입니다. 공개 프로필에 등록한 직업은 ‘${profile.occupation}’입니다.`;
+  }
+  if (criteria.names?.length && profiles.length > 1)
+    reply = "이름에 일치하는 공개 프로필이 여러 개 있어요. 기수나 직업을 확인해 주세요.";
+  if (followup && profiles.length > 1)
+    reply = "앞선 검색 결과에 여러 동문이 있어요. 누구를 말씀하시는지 이름과 기수를 알려주세요.";
+  return { reply: directoryHeading + reply, profiles, mode: "directory" };
+}
+
+function modelHistory(messages: ChatMessage[]) {
+  // A directory answer can contain fields from D1. Omit the completed
+  // lookup (including the visitor's name query) when forwarding history.
+  return messages.filter((message, index) => {
+    if (message.role === "assistant") return !message.content.startsWith(directoryHeading);
+    const next = messages[index + 1];
+    return next?.role !== "assistant" || !next.content.startsWith(directoryHeading);
+  });
 }
 
 async function guideReply(question: string) {
@@ -78,6 +131,23 @@ type ModelOutput = {
 
 export async function answerChat(messages: ChatMessage[]) {
   const latest = messages[messages.length - 1].content;
+  const referring = isProfileFollowup(latest);
+  const refineCohort = cohortRefinement(latest);
+  const previous = referring || refineCohort ? previousLookup(messages) : null;
+  if (!previous && isKeywordLookup(latest)) {
+    const criteria = parseDirectoryQuery(latest);
+    if (criteria.cohort || criteria.keywords.length) return directoryReply(criteria);
+  }
+  const named = previous && refineCohort
+    ? { ...previous, cohort: refineCohort }
+    : referring ? previous : personCriteria(latest);
+  if (named) {
+    const result = await directoryReply(named, referring || !!refineCohort);
+    if (result.profiles.length || referring || looksLikePersonQuestion(latest))
+      return result;
+  }
+  if (referring && /(?:그|이)(?:\s*사람|\s*분|\s*동문)/u.test(latest))
+    return { reply: directoryHeading + "어느 동문을 말씀하시는지 이름을 알려주세요.", profiles: [], mode: "directory" };
   const key = setting("OPENAI_API_KEY");
   if (!key) return guideReply(latest);
   const { news } = await newsPage(6, 0);
@@ -103,7 +173,7 @@ export async function answerChat(messages: ChatMessage[]) {
       body: JSON.stringify({
         model: setting("OPENAI_MODEL") || "gpt-4.1-mini",
         instructions,
-        input: messages,
+        input: modelHistory(messages),
         store: false,
         max_output_tokens: 750,
         parallel_tool_calls: false,
