@@ -306,3 +306,26 @@
     margin-bottom: 24px;
   }
 }
+.member-sharing, .member-education-inputs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: 16px;
+}
+.member-sharing legend {
+  padding: 0;
+  margin-bottom: 18px;
+  font-size: clamp(19px, 2vw, 25px);
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.member-sharing-fields {
+  display: grid;
+  gap: 14px;
+  margin-left: 7px;
+  border-left: 2px solid var(--interior-rule);
+  padding-left: 19px;
+}
+.member-sharing-fields label:has(input:disabled) { color: var(--interior-muted); }

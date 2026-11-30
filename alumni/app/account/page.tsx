@@ -1,6 +1,7 @@
 import { InteriorPage } from "@/components/InteriorPage";
 import { SignInPanel } from "@/components/SignInPanel";
 import { DirectorySetting } from "@/components/DirectorySetting";
+import { AccountEducation } from "@/components/AccountEducation";
 import { chatGPTSignOutPath } from "@/app/chatgpt-auth";
 import { getMemberContext } from "@/lib/membership";
 import { statusText } from "@/lib/member-profile";
@@ -75,36 +76,37 @@ export default async function AccountPage() {
             </div>
           </section>
           {member && (
-            <section className="interior-panel member-stack">
-              <h2>내 회원 정보</h2>
-              <dl className="member-details">
-                <div>
-                  <dt>이메일</dt>
-                  <dd>{member.email}</dd>
-                </div>
-                <div>
-                  <dt>기수</dt>
-                  <dd>{member.cohort}기</dd>
-                </div>
-                <div>
-                  <dt>직업</dt>
-                  <dd>{member.job}</dd>
-                </div>
-                {member.education.map((row) => (
-                  <div key={row.degree}>
-                    <dt>{row.degree}</dt>
-                    <dd>
-                      {row.school} · {row.major}
-                    </dd>
+            <>
+              <section className="interior-panel member-stack">
+                <h2>내 회원 정보</h2>
+                <dl className="member-details">
+                  <div>
+                    <dt>이메일</dt>
+                    <dd>{member.email}</dd>
                   </div>
-                ))}
-                <div>
-                  <dt>소개글</dt>
-                  <dd>{member.bio}</dd>
-                </div>
-              </dl>
-              <DirectorySetting consent={member.directoryConsent} />
-            </section>
+                  <div>
+                    <dt>기수</dt>
+                    <dd>{member.cohort}기</dd>
+                  </div>
+                  <div>
+                    <dt>직업</dt>
+                    <dd>{member.job}</dd>
+                  </div>
+                  <div>
+                    <dt>소개글</dt>
+                    <dd>{member.bio}</dd>
+                  </div>
+                </dl>
+              </section>
+              <AccountEducation initial={member.education} />
+              <DirectorySetting
+                initial={{
+                  directoryConsent: member.directoryConsent,
+                  shareEmail: member.shareEmail,
+                  shareEducation: member.shareEducation,
+                }}
+              />
+            </>
           )}
         </div>
       )}

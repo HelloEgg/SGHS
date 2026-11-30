@@ -19,6 +19,12 @@ export const members = sqliteTable(
     directoryConsent: integer("directory_consent", { mode: "boolean" })
       .notNull()
       .default(false),
+    shareEmail: integer("share_email", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    shareEducation: integer("share_education", { mode: "boolean" })
+      .notNull()
+      .default(false),
     status: text("status", { enum: ["pending", "approved", "rejected"] })
       .notNull()
       .default("pending"),

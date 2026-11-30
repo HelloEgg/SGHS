@@ -27,8 +27,21 @@ const profileInput = z
     job: z.string().trim().min(1).max(120),
     bio: z.string().trim().min(1).max(1000),
     directoryConsent: z.boolean(),
+    shareEmail: z.boolean().default(false),
+    shareEducation: z.boolean().default(false),
   })
   .strict();
+
+const settingsInput = profileInput
+  .pick({
+    directoryConsent: true,
+    shareEmail: true,
+    shareEducation: true,
+    education: true,
+  })
+  .partial()
+  .strict()
+  .refine((fields) => Object.keys(fields).length > 0);
 
 export const GET = endpoint(async () => {
   const { user, member, isAdmin, signInAvailable } = await getMemberContext();
@@ -55,6 +68,8 @@ export const POST = endpoint(async (request: Request) => {
 
   const values = {
     ...parsed.data,
+    shareEmail: parsed.data.directoryConsent && parsed.data.shareEmail,
+    shareEducation: parsed.data.directoryConsent && parsed.data.shareEducation,
     userId: user.userId,
     email: user.email,
     status: "pending" as const,
@@ -96,15 +111,40 @@ export const PATCH = endpoint(async (request: Request) => {
   const { user, member } = await getMemberContext();
   if (!user) return privateJson({ error: "로그인이 필요합니다." }, 401);
   if (!member) return privateJson({ error: "회원 신청 기록이 없습니다." }, 404);
-  const input = z
-    .object({ directoryConsent: z.boolean() })
-    .strict()
-    .safeParse(await jsonBody(request));
+  const input = settingsInput.safeParse(await jsonBody(request));
   if (!input.success)
-    return privateJson({ error: "공개 설정을 확인해 주세요." }, 400);
-  await getDb()
+    return privateJson(
+      { error: "공개 설정과 학력 정보를 확인해 주세요." },
+      400,
+    );
+  const changes = input.data;
+  if (changes.directoryConsent === false) {
+    changes.shareEmail = false;
+    changes.shareEducation = false;
+  }
+  // A field-specific opt-in must see an active directory consent at write time.
+  const needsDirectory =
+    changes.directoryConsent === undefined &&
+    (changes.shareEmail || changes.shareEducation);
+  const [saved] = await getDb()
     .update(members)
-    .set(input.data)
-    .where(eq(members.userId, user.userId));
-  return privateJson(input.data);
+    .set(changes)
+    .where(
+      and(
+        eq(members.userId, user.userId),
+        needsDirectory ? eq(members.directoryConsent, true) : undefined,
+      ),
+    )
+    .returning({
+      directoryConsent: members.directoryConsent,
+      shareEmail: members.shareEmail,
+      shareEducation: members.shareEducation,
+      education: members.education,
+    });
+  if (!saved)
+    return privateJson(
+      { error: "먼저 동문 찾기 프로필 공개에 동의해 주세요." },
+      409,
+    );
+  return privateJson(saved);
 });

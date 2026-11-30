@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { members } from "@/db/schema";
+import type { Education } from "@/lib/member-profile";
 
 export type SearchCriteria = {
   cohort: number | null;
@@ -38,7 +39,7 @@ export function personCriteria(query: string): SearchCriteria | null {
   const text = cleanQuestion(query);
   const cohort = text.match(cohortPattern);
   const subject = text.replace(cohortPattern, "").trim().replace(identityQuestion, "").trim()
-    .replace(/에\s*대해(?:서)?$/u, "").trim();
+    .replace(/에\s*대해(?:서)?$/u, "").trim().replace(/\s+(이|가|은|는|의|을|를)$/u, "$1");
   if (topicOrRole.test(subject) || nonNames.test(subject)) return null;
   const honorific = subject.match(/^([가-힣]{2,5})\s*(?:(?:동문|선배|후배)(?:님)?|님|씨)(?:이|가|은|는|을|를|의)?$/u);
   const token = honorific?.[1] ?? subject;
@@ -78,8 +79,8 @@ export function parseDirectoryQuery(query: string): SearchCriteria {
   };
 }
 
-export async function searchAlumni(criteria: SearchCriteria) {
-  if (!criteria.cohort && !criteria.keywords.length && !criteria.names?.length) return [];
+function directoryFilter(criteria: SearchCriteria) {
+  if (!criteria.cohort && !criteria.keywords.length && !criteria.names?.length) return sql`0`;
   const matches: SQL[] = [
     eq(members.status, "approved"),
     eq(members.directoryConsent, true),
@@ -91,10 +92,14 @@ export async function searchAlumni(criteria: SearchCriteria) {
     const match = or(
       sql`instr(lower(${members.name}), ${value}) > 0`,
       sql`instr(lower(${members.job}), ${value}) > 0`,
-      sql`exists (select 1 from json_each(${members.education}) e where instr(lower(json_extract(e.value, '$.school')), ${value}) > 0 or instr(lower(json_extract(e.value, '$.major')), ${value}) > 0)`,
+      and(eq(members.shareEducation, true), sql`exists (select 1 from json_each(${members.education}) e where instr(lower(json_extract(e.value, '$.school')), ${value}) > 0 or instr(lower(json_extract(e.value, '$.major')), ${value}) > 0)`),
     );
     if (match) matches.push(match);
   }
+  return and(...matches);
+}
+
+export async function searchAlumni(criteria: SearchCriteria) {
   return getDb()
     .select({
       name: members.name,
@@ -102,7 +107,33 @@ export async function searchAlumni(criteria: SearchCriteria) {
       occupation: members.job,
     })
     .from(members)
-    .where(and(...matches))
+    .where(directoryFilter(criteria))
     .orderBy(asc(members.cohort), asc(members.name))
     .limit(8);
+}
+
+export async function readSharedDetails(criteria: SearchCriteria, fields: {email: boolean; education: boolean; occupation: boolean; cohort: boolean}) {
+  const db = getDb();
+  // Count before disclosing details, including people who have hidden a field.
+  // This single statement uses one snapshot for matching and consent.
+  const candidates = db.select({
+    sharedEmail: (fields.email ? sql`case when ${members.shareEmail} then ${members.email} end` : sql`null`).as("shared_email"),
+    studies: (fields.education ? sql`case when ${members.shareEducation} then ${members.education} end` : sql`null`).as("studies"),
+    occupation: (fields.occupation ? sql`${members.job}` : sql`null`).as("occupation"),
+    cohort: (fields.cohort ? sql`${members.cohort}` : sql`null`).as("public_cohort"),
+  }).from(members).where(directoryFilter(criteria)).limit(2).as("matched_people");
+  const row = await db.select({
+    count: sql<number>`count(*)`,
+    email: sql<string | null>`case when count(*) = 1 then max(${candidates.sharedEmail}) end`,
+    studies: sql<string | null>`case when count(*) = 1 then max(${candidates.studies}) end`,
+    occupation: sql<string | null>`case when count(*) = 1 then max(${candidates.occupation}) end`,
+    cohort: sql<number | null>`case when count(*) = 1 then max(${candidates.cohort}) end`,
+  }).from(candidates).get();
+  return {
+    count: row?.count ?? 0,
+    email: row?.email ?? null,
+    occupation: row?.occupation ?? null,
+    cohort: row?.cohort ?? null,
+    education: (row?.studies ? JSON.parse(row.studies) : []) as Education[],
+  };
 }

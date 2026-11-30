@@ -18,10 +18,11 @@ npm run install:ci
 npm run build
 ```
 
-처음 빌드하면 로컬 D1 바인딩이 적힌 `dist/server/wrangler.json`이 생성됩니다. 새 로컬 DB에 첫 마이그레이션을 **한 번만** 적용합니다.
+처음 빌드하면 로컬 D1 바인딩이 적힌 `dist/server/wrangler.json`이 생성됩니다. 새 로컬 DB에는 다음 두 마이그레이션을 순서대로 한 번씩 적용합니다. 초기 버전의 DB를 사용 중이라면 두 번째 명령만 실행합니다.
 
 ```sh
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_closed_blizzard.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_member_field_visibility.sql
 ```
 
 로컬 설정 파일을 만들고 개발 서버를 시작합니다. 복사 명령은 이미 존재하는 설정 파일을 보호합니다.
@@ -38,6 +39,8 @@ npm run dev
 1. 루프백 주소에서 실행하는 개발 서버의 `.dev.vars`에 `SITES_TRUST_IDENTITY=true`를 설정합니다. 관리자 화면도 확인하려면 `ADMIN_EMAILS=seedy@sites.test`를 설정합니다. 이 이메일은 로컬 로그인 모의 계정입니다. 설정을 바꾼 뒤 개발 서버를 다시 시작합니다.
 2. `/join`에서 로그인하고 이름, 기수, 직업, 소개글을 입력해 신청합니다. 이메일은 로그인한 계정에서 가져옵니다. 학위별 학교·학과와 동문 검색 공개 여부도 여기서 설정합니다.
 3. `/account`에서 승인 대기 상태를 확인한 후 `/admin`에서 해당 신청을 승인합니다. 승인된 계정으로 `/gpt`에서 학교 표어를 묻거나 가입할 때 입력한 기수로 동문을 검색합니다.
+
+동문 검색과 항목별 공개 설정을 자동으로 확인하려면 `npm run build` 후 `npm run test:directory`를 실행합니다. 테스트는 별도의 로컬 DB와 가상 회원을 사용합니다.
 
 모의 로그인은 개인 PC의 `npm run dev`에서 제공합니다. `npm start`는 빌드한 Worker를 미리 보는 명령입니다. 운영 서비스의 로그인은 Sites가 담당합니다.
 
@@ -58,7 +61,7 @@ npm run dev
 | `TOSS_CLIENT_KEY` | 토스페이먼츠 결제창용 API 개별 연동 클라이언트 키입니다. 카드 주문을 생성하면 결제창 초기화를 위해 브라우저에 전달됩니다. |
 | `TOSS_SECRET_KEY` | 같은 상점·모드의 시크릿 키입니다. 서버가 원화 주문 금액과 토스페이먼츠 승인 결과를 대조할 때 사용합니다. |
 
-로그인한 방문자는 가입을 신청할 수 있습니다. 승인 여부는 서버에서 요청마다 확인합니다. 국GPT의 동문 검색 결과에는 공개에 동의한 승인 회원의 이름, 기수, 직업을 표시합니다. OpenAI 모델을 연결하면 질문과 최근 대화 일부가 전송되며, 조회된 회원 목록은 사이트 서버에서 방문자에게 전달합니다.
+로그인한 방문자는 가입을 신청할 수 있습니다. 승인 여부는 서버에서 요청마다 확인합니다. 국GPT의 동문 검색 결과에는 공개에 동의한 승인 회원의 이름, 기수, 직업을 표시합니다. 내 계정에서 이메일과 학력의 공개 여부를 각각 선택합니다. 기존 회원의 두 설정은 모두 꺼진 상태로 시작합니다. 동문 한 명을 특정해 요청하면 동의한 항목만 조회하며, 학력 공개에 동의한 경우 학교·학과로도 검색할 수 있습니다. 동문 조회는 서버에서 직접 처리하고 후속 질문은 현재 설정을 다시 확인합니다. 모델을 연결하면 일반 질문과 최근 대화 일부가 OpenAI로 전송되며 동문 조회 답변은 해당 문맥에서 제외합니다.
 
 기부 금액은 10만 원, 100만 원, 500만 원, 1,000만 원 또는 직접 입력할 수 있습니다. 최소 금액은 10만 원입니다. 결제 키를 연결하기 전에는 기부 의사와 연락처를 약정으로 접수합니다. 카드 결제는 같은 모드의 두 키를 설정한 뒤 이용할 수 있습니다. 운영 전 테스트 상점 키로 성공·취소를 점검하고, 실제 결제에는 동문회 상점의 운영 키를 사용합니다. [토스페이먼츠 결제창 연동 문서](https://docs.tosspayments.com/guides/v2/payment-window/integration)
 

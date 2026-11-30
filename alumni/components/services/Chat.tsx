@@ -157,9 +157,14 @@ export function Chat() {
     try {
       const history = nextMessages
         .slice(-9)
-        .map(({ role, content: item }) => ({
+        .map(({ role, content: item, mode }) => ({
           role,
-          content: item.slice(0, role === "user" ? 1500 : 4000),
+          // Re-query the directory for follow-ups rather than sending personal
+          // details from an earlier answer back in the conversation history.
+          content:
+            mode === "directory"
+              ? "동문 검색 결과\n조회 완료"
+              : item.slice(0, role === "user" ? 1500 : 4000),
         }));
       const response = await postJson<Reply>("/api/chat", {
         messages: history,
