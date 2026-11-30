@@ -330,9 +330,15 @@ p {
   background: #a84927;
 }
 .hero-secondary {
+  min-width: 0;
   border: 1px solid #ffffff75;
   background: #17342837;
   color: #fff;
+}
+.hero-secondary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hero-secondary:hover {
   background: #29463fbd;

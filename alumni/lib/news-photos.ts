@@ -13,6 +13,7 @@ export type StoredNewsPhoto = {
   id: string;
   alt: string;
   mime: PhotoMime;
+  size?: number;
 };
 
 export function newsPhotoUrl(articleId: string, photoId: string) {

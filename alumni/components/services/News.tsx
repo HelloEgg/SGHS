@@ -3,11 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { InteriorPage } from "@/components/InteriorPage";
-import {
-  evergreenArticles,
-  type Article,
-  type NewsSummary,
-} from "@/lib/editorial";
+import type { Article, NewsSummary } from "@/lib/editorial";
 import { errorMessage, requestJson, ServiceError } from "./api";
 import "./services.css";
 
@@ -22,24 +18,30 @@ function articleDate(date: string) {
 
 type Feed = { news: NewsSummary[]; page: number; hasMore: boolean };
 
-export function NewsList() {
+export function NewsList({
+  initialPage,
+  initialError = "",
+}: {
+  initialPage?: Feed;
+  initialError?: string;
+}) {
   const [page, setPage] = useState(1);
-  const [feed, setFeed] = useState<Feed>({
-    news: evergreenArticles,
-    page: 1,
-    hasMore: false,
-  });
-  const [pending, setPending] = useState(true);
-  const [error, setError] = useState("");
+  const [feed, setFeed] = useState<Feed | null>(initialPage ?? null);
+  const [pending, setPending] = useState(!initialPage && !initialError);
+  const [error, setError] = useState(initialError);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (!retry && (initialPage || initialError)) return;
     const controller = new AbortController();
     setPending(true);
     setError("");
+    setFeed(null);
     requestJson<Feed>(`/api/news?page=${page}&limit=12`, {
       signal: controller.signal,
     })
-      .then(setFeed)
+      .then((result) => {
+        if (!controller.signal.aborted) setFeed(result);
+      })
       .catch((err) => {
         if (!controller.signal.aborted) setError(errorMessage(err));
       })
@@ -47,7 +49,12 @@ export function NewsList() {
         if (!controller.signal.aborted) setPending(false);
       });
     return () => controller.abort();
-  }, [page, retry]);
+  }, [page, retry, initialPage, initialError]);
+
+  function changePage(value: number) {
+    setPage(value);
+    setRetry((attempt) => attempt + 1);
+  }
 
   return (
     <InteriorPage
@@ -66,8 +73,13 @@ export function NewsList() {
           </button>
         </p>
       )}
+      {pending && (
+        <p className="svc-muted" role="status">
+          소식을 불러오는 중입니다.
+        </p>
+      )}
       <div className="svc-news-grid" aria-busy={pending}>
-        {feed.news.map((item) => (
+        {feed?.news.map((item) => (
           <article key={item.id} className="svc-news-card">
             <a href={`/news/${encodeURIComponent(item.id)}`}>
               {item.image && (
@@ -88,23 +100,23 @@ export function NewsList() {
           </article>
         ))}
       </div>
-      {!pending && !error && !feed.news.length && (
+      {!pending && !error && feed && !feed.news.length && (
         <p className="svc-muted">아직 등록된 소식이 없습니다.</p>
       )}
-      {(page > 1 || feed.hasMore) && (
+      {(page > 1 || feed?.hasMore) && (
         <nav className="svc-pagination" aria-label="소식 페이지">
           <button
             className="svc-outline"
             disabled={pending || page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => changePage(page - 1)}
           >
             <ArrowLeft size={15} /> 이전
           </button>
-          <span aria-live="polite">{feed.page} 페이지</span>
+          <span aria-live="polite">{page} 페이지</span>
           <button
             className="svc-outline"
-            disabled={pending || !!error || !feed.hasMore}
-            onClick={() => setPage(page + 1)}
+            disabled={pending || !!error || !feed?.hasMore}
+            onClick={() => changePage(page + 1)}
           >
             다음 <ArrowRight size={15} />
           </button>
@@ -114,7 +126,7 @@ export function NewsList() {
   );
 }
 
-const nextLinks: Record<string, { label: string; url: string }> = {
+const guideActions: Record<string, { label: string; url: string }> = {
   "membership-guide": { label: "회원 가입 신청", url: "/join" },
   "directory-guide": { label: "국GPT 열기", url: "/gpt" },
   "donation-guide": { label: "기부하기", url: "/donate" },
@@ -139,14 +151,21 @@ function ArticlePhoto({
   );
 }
 
-export function NewsArticle({ id }: { id: string }) {
-  const guide = evergreenArticles.find((item) => item.id === id);
-  const [article, setArticle] = useState<Article | undefined>(guide);
-  const [error, setError] = useState("");
+export function NewsArticle({
+  id,
+  initialArticle,
+  initialError = "",
+}: {
+  id: string;
+  initialArticle?: Article;
+  initialError?: string;
+}) {
+  const [article, setArticle] = useState<Article | undefined>(initialArticle);
+  const [error, setError] = useState(initialError);
   const [missing, setMissing] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (guide) return;
+    if (!retry && (initialArticle || initialError)) return;
     const controller = new AbortController();
     setError("");
     setMissing(false);
@@ -154,16 +173,18 @@ export function NewsArticle({ id }: { id: string }) {
     requestJson<{ article: Article }>(`/api/news/${encodeURIComponent(id)}`, {
       signal: controller.signal,
     })
-      .then((result) => setArticle(result.article))
+      .then((result) => {
+        if (!controller.signal.aborted) setArticle(result.article);
+      })
       .catch((err) => {
         if (controller.signal.aborted) return;
         if (err instanceof ServiceError && err.status === 404) setMissing(true);
         else setError(errorMessage(err));
       });
     return () => controller.abort();
-  }, [guide, id, retry]);
-  const link = nextLinks[id];
+  }, [id, retry, initialArticle, initialError]);
   const photos = article?.photos ?? [];
+  const link = article && guideActions[article.id];
   return (
     <InteriorPage
       eyebrow={article?.category || "ALUMNI NEWS"}

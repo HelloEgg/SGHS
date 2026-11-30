@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { newsArticles } from "@/db/services";
 import { newsPhotoKey } from "@/lib/news-photos";
@@ -16,7 +16,7 @@ export const GET = endpoint(
     const article = await getDb()
       .select({ photos: newsArticles.photos })
       .from(newsArticles)
-      .where(eq(newsArticles.id, id))
+      .where(and(eq(newsArticles.id, id), eq(newsArticles.deleted, false)))
       .get();
     const photo = article?.photos?.find((item) => item.id === photoId);
     if (!photo) return missing();

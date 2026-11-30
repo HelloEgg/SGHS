@@ -3,10 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Check } from "lucide-react";
 import { InteriorPage } from "@/components/InteriorPage";
+import type { NewsSummary } from "@/lib/editorial";
 import { errorMessage, postJson } from "./api";
 import "./services.css";
 
-export function Contact() {
+export function Contact({
+  guides,
+}: {
+  guides: Pick<NewsSummary, "id" | "title">[];
+}) {
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -99,18 +104,16 @@ export function Contact() {
               <ArrowUpRight size={16} />
             </button>
           </form>
-          <aside className="svc-aside">
-            <h2>자주 찾는 안내</h2>
-            <a href="/news/membership-guide">
-              회원 가입과 승인 절차 <ArrowUpRight size={16} />
-            </a>
-            <a href="/news/directory-guide">
-              동문 검색 이용 방법 <ArrowUpRight size={16} />
-            </a>
-            <a href="/news/donation-guide">
-              기부 참여 안내 <ArrowUpRight size={16} />
-            </a>
-          </aside>
+          {guides.length > 0 && (
+            <aside className="svc-aside">
+              <h2>자주 찾는 안내</h2>
+              {guides.map((guide) => (
+                <a key={guide.id} href={`/news/${encodeURIComponent(guide.id)}`}>
+                  {guide.title} <ArrowUpRight size={16} />
+                </a>
+              ))}
+            </aside>
+          )}
         </div>
       )}
     </InteriorPage>

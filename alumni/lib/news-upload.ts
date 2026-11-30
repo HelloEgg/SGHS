@@ -53,7 +53,9 @@ async function boundedForm(request: Request) {
   }
 }
 
-export async function readPublication(request: Request) {
+type Story = { title: string; category: string; summary: string; body: string };
+
+export async function readPublication(request: Request, previous?: Story) {
   const contentType = request.headers
     .get("content-type")
     ?.split(";")[0]
@@ -73,10 +75,10 @@ export async function readPublication(request: Request) {
       )
     : await jsonBody(request);
   const story = {
-    title: field(fields.title, "제목", 120),
-    category: field(fields.category, "분류", 20),
-    summary: field(fields.summary, "요약", 200),
-    body: field(fields.body, "내용", 8000),
+    title: field(fields.title ?? previous?.title, "제목", 120),
+    category: field(fields.category ?? previous?.category, "분류", 20),
+    summary: field(fields.summary ?? previous?.summary, "요약", 200),
+    body: field(fields.body ?? previous?.body, "내용", 8000),
   };
   const files = form?.getAll("photos") ?? [];
   const alts = form?.getAll("photoAlts") ?? [];
@@ -118,8 +120,23 @@ export async function readPublication(request: Request) {
     photos.push({
       data,
       digest: await sha256(data),
-      metadata: { id: crypto.randomUUID(), mime, alt: alt.trim() },
+      metadata: {
+        id: crypto.randomUUID(),
+        mime,
+        alt: alt.trim(),
+        size: file.size,
+      },
     });
   }
-  return { story, photos };
+  let order: unknown = fields.photoOrder;
+  if (form?.has("photoOrder")) {
+    const raw = form.get("photoOrder");
+    try {
+      if (typeof raw !== "string") throw new Error();
+      order = JSON.parse(raw);
+    } catch {
+      throw new ServiceError(400, "사진 순서를 확인해 주세요.");
+    }
+  }
+  return { story, photos, order };
 }

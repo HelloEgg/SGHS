@@ -72,7 +72,24 @@
 }
 .composer-photo-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+}
+.composer-edit,
+.news-action-box,
+.news-delete-confirm {
+  border-top: 1px solid var(--interior-rule);
+  padding-top: 18px;
+}
+.news-delete-confirm p + p {
+  margin-top: 5px;
+}
+.interior .news-danger {
+  background: #873d2c;
+  border-color: #873d2c;
+}
+.interior .news-danger:hover {
+  background: #723123;
 }
 .composer-photo-actions button {
   min-height: 30px;

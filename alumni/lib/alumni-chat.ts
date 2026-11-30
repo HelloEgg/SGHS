@@ -144,9 +144,10 @@ async function guideReply(question: string) {
     reply = schoolGuide;
   else if (/소식|뉴스|공지/.test(question)) {
     const { news } = await newsPage(3, 0);
-    reply =
-      "동문회의 최근 소식입니다.\n\n" +
-      news.map((item) => item.title + "\n" + item.summary).join("\n\n");
+    reply = news.length
+      ? "동문회의 최근 소식입니다.\n\n" +
+        news.map((item) => item.title + "\n" + item.summary).join("\n\n")
+      : "아직 게시된 동문회 소식이 없습니다.";
   } else if (/입학|입시|전형|학사일정/.test(question))
     reply =
       "해당 연도의 일정과 전형은 학교 홈페이지의 최신 공지를 확인해 주세요. " +

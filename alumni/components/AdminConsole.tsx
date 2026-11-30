@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { Member } from "@/db/schema";
-import type { contacts, donations, newsArticles } from "@/db/services";
+import type { contacts, donations } from "@/db/services";
+import type { NewsSummary } from "@/lib/editorial";
 import type { MemberStatus } from "@/lib/member-profile";
 import { errorMessage, requestJson } from "./services/api";
 import { NewsComposer } from "./NewsComposer";
+import { NewsActions, type NewsAction } from "./NewsActions";
 
 type Tab = "members" | "news" | "contacts" | "donations";
 type Contact = typeof contacts.$inferSelect;
@@ -13,12 +15,11 @@ type Donation = Pick<
   typeof donations.$inferSelect,
   "id" | "name" | "email" | "amount" | "status" | "createdAt"
 >;
-type Article = typeof newsArticles.$inferSelect;
 type Results = {
   members?: Member[];
   contacts?: Contact[];
   donations?: Donation[];
-  news?: Article[];
+  news?: (NewsSummary & { revision: number })[];
   hasMore: boolean;
 };
 const tabs: Record<Tab, string> = {
@@ -58,6 +59,8 @@ function Records({ tab }: { tab: Tab }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [newsAction, setNewsAction] = useState<NewsAction | null>(null);
+  const [publishing, setPublishing] = useState(false);
   const reload = () => setRevision((value) => value + 1);
   useEffect(() => {
     const abort = new AbortController();
@@ -125,12 +128,15 @@ function Records({ tab }: { tab: Tab }) {
         )}
       </div>
       {tab === "news" && (
-        <NewsComposer
-          onPublished={() => {
-            setPage(1);
-            reload();
-          }}
-        />
+        <div hidden={!!newsAction}>
+          <NewsComposer
+            onSubmitting={setPublishing}
+            onPublished={() => {
+              setPage(1);
+              reload();
+            }}
+          />
+        </div>
       )}
       {notice && (
         <p className="interior-feedback" role="status">
@@ -232,6 +238,27 @@ function Records({ tab }: { tab: Tab }) {
                 </a>
               </h3>
               <p>{row.summary}</p>
+              <NewsActions
+                row={row}
+                disabled={publishing}
+                action={newsAction}
+                setAction={(value) => {
+                  setNewsAction(value);
+                  setNotice("");
+                }}
+                onComplete={(message, deleted) => {
+                  setNotice(message);
+                  setNewsAction(null);
+                  if (
+                    deleted &&
+                    page > 1 &&
+                    result.news?.length === 1 &&
+                    !result.hasMore
+                  )
+                    setPage((value) => value - 1);
+                  reload();
+                }}
+              />
             </article>
           ))}
           {result.contacts?.map((row) => (
@@ -282,7 +309,7 @@ function Records({ tab }: { tab: Tab }) {
         <div className="member-row" aria-label="목록 페이지">
           <button
             className="interior-secondary"
-            disabled={page === 1 || loading}
+            disabled={page === 1 || loading || !!newsAction || publishing}
             onClick={() => setPage((value) => value - 1)}
           >
             이전
@@ -290,7 +317,7 @@ function Records({ tab }: { tab: Tab }) {
           <span>{page}페이지</span>
           <button
             className="interior-secondary"
-            disabled={!result?.hasMore || loading}
+            disabled={!result?.hasMore || loading || !!newsAction || publishing}
             onClick={() => setPage((value) => value + 1)}
           >
             다음

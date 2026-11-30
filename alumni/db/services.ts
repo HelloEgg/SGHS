@@ -12,6 +12,10 @@ export const newsArticles = sqliteTable(
     publishedAt: text("published_at").notNull(),
     photos: text("photos", { mode: "json" }).$type<StoredNewsPhoto[]>(),
     publishHash: text("publish_hash"),
+    revision: integer("revision").notNull().default(1),
+    deleted: integer("deleted", { mode: "boolean" }).notNull().default(false),
+    lastChange: text("last_change"),
+    cleanup: text("cleanup", { mode: "json" }).$type<string[]>(),
   },
   (table) => [index("news_date_idx").on(table.publishedAt)],
 );

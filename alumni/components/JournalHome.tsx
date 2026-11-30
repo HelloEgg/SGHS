@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { schoolMotto } from "../lib/school";
 import { BrandEntrance } from "./BrandEntrance";
-import { evergreenArticles, type NewsSummary } from "../lib/editorial";
+import type { NewsSummary } from "../lib/editorial";
 
 const slides = [
   {
@@ -29,16 +29,14 @@ const slides = [
     text: "기수와 전공, 관심 분야로 함께할 동문을 찾아보세요.",
     action: "국GPT 열기",
     url: "/gpt",
-    secondary: "검색 이용 안내",
-    other: "/news/directory-guide",
+    guideId: "directory-guide",
   },
   {
     lines: ["모교에,", "마음을 전하다."],
     text: "후배와 동문을 응원하는 마음을 기부로 전해주세요.",
     action: "기부하기",
     url: "/donate",
-    secondary: "기부 참여 안내",
-    other: "/news/donation-guide",
+    guideId: "donation-guide",
   },
 ];
 const services = [
@@ -110,24 +108,22 @@ function dateLabel(value: string) {
         .format(date)
         .replaceAll("-", ".");
 }
-export function JournalHome() {
+export function JournalHome({
+  articles,
+  guides,
+}: {
+  articles: NewsSummary[] | null;
+  guides: Pick<NewsSummary, "id" | "title">[];
+}) {
   const [slide, setSlide] = useState(0);
-  const [articles, setArticles] = useState<NewsSummary[]>(
-    evergreenArticles.slice(0, 3),
-  );
   const home = useRef<HTMLElement>(null);
   const intro = useRef<HTMLDivElement>(null);
   const active = slides[slide];
+  const guide = guides.find((item) => item.id === active.guideId);
+  const secondaryHref = guide
+    ? `/news/${encodeURIComponent(guide.id)}`
+    : active.other;
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/news?limit=3", { signal: controller.signal })
-      .then((r) =>
-        r.ok ? (r.json() as Promise<{ news: NewsSummary[] }>) : null,
-      )
-      .then((data) => {
-        if (data?.news?.length) setArticles(data.news.slice(0, 3));
-      })
-      .catch(() => {});
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -142,7 +138,6 @@ export function JournalHome() {
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("resize", scroll);
     return () => {
-      controller.abort();
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("resize", scroll);
       cancelAnimationFrame(frame);
@@ -171,10 +166,12 @@ export function JournalHome() {
                 {active.action}
                 <ArrowUpRight size={17} />
               </a>
-              <a className="hero-secondary" href={active.other}>
-                {active.secondary}
-                <ArrowRight size={16} />
-              </a>
+              {secondaryHref && (
+                <a className="hero-secondary" href={secondaryHref} title={guide?.title}>
+                  <span>{guide?.title ?? active.secondary}</span>
+                  <ArrowRight size={16} />
+                </a>
+              )}
             </div>
           </div>
           <Seal />
@@ -218,7 +215,7 @@ export function JournalHome() {
           </a>
         </div>
         <div className="journal-grid">
-          {articles.map((article, index) => (
+          {articles?.map((article, index) => (
             <a
               key={article.id}
               href={"/news/" + encodeURIComponent(article.id)}
@@ -248,6 +245,13 @@ export function JournalHome() {
               <p>{article.summary}</p>
             </a>
           ))}
+          {!articles?.length && (
+            <p>
+              {articles
+                ? "아직 게시된 소식이 없습니다."
+                : "동문회 소식을 불러오지 못했습니다."}
+            </p>
+          )}
         </div>
       </section>
       <section className="home-services section-wrap" aria-label="동문 서비스">

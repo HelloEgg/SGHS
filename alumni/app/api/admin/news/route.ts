@@ -1,9 +1,12 @@
-import { env } from "cloudflare:workers";
+import {
+  deleteNewsObjects,
+  retryNewsCleanup,
+  uploadNewsObjects,
+} from "@/lib/news-changes";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { newsArticles } from "@/db/services";
 import { requireAdmin } from "@/lib/membership";
-import { newsPhotoKey } from "@/lib/news-photos";
 import { newsPage, publicArticle } from "@/lib/news-server";
 import { readPublication, sha256 } from "@/lib/news-upload";
 import { endpoint, json, pageParams, ServiceError } from "@/lib/service-api";
@@ -14,12 +17,18 @@ export const GET = endpoint(async (request: Request) => {
   const auth = await requireAdmin();
   if (auth instanceof Response) return auth;
   const { page, limit, offset } = pageParams(request);
-  return json({ ...(await newsPage(limit, offset)), page });
+  await retryNewsCleanup();
+  return json({ ...(await newsPage(limit, offset, true)), page });
 });
 
 type Published = typeof newsArticles.$inferSelect;
 
 function replay(stored: Published, hash: string | null) {
+  if (stored.deleted)
+    throw new ServiceError(
+      410,
+      "삭제된 소식은 같은 게시 요청으로 다시 발행할 수 없습니다.",
+    );
   if (!hash || stored.publishHash !== hash)
     throw new ServiceError(
       409,
@@ -59,42 +68,17 @@ export const POST = endpoint(async (request: Request) => {
     if (stored) return replay(stored, digest);
   }
 
-  const bucket = env.BUCKET;
-  if (photos.length && !bucket)
-    throw new ServiceError(503, "사진 저장소에 연결할 수 없습니다.");
-  // Every attempt has unique object keys. A losing concurrent request can
-  // remove its own uploads without affecting the published copy.
-  const attemptedKeys: string[] = [];
-  const cleanup = async () => {
-    if (!bucket || !attemptedKeys.length) return;
-    try {
-      await bucket.delete(attemptedKeys);
-    } catch {
-      await bucket.delete(attemptedKeys);
-    }
-  };
-  try {
-    for (const photo of photos) {
-      const objectKey = newsPhotoKey(id, photo.metadata.id);
-      attemptedKeys.push(objectKey);
-      await bucket!.put(objectKey, photo.data, {
-        httpMetadata: { contentType: photo.metadata.mime },
-      });
-    }
-  } catch {
-    await cleanup();
-    throw new ServiceError(
-      503,
-      "사진을 저장하지 못했습니다. 잠시 뒤 다시 게시해 주세요.",
-    );
-  }
-
+  const attemptedKeys = await uploadNewsObjects(id, photos);
   const record: Published = {
     ...story,
     id,
     publishedAt: new Date().toISOString(),
     photos: photos.length ? photos.map((photo) => photo.metadata) : null,
     publishHash: digest,
+    revision: 1,
+    deleted: false,
+    lastChange: null,
+    cleanup: null,
   };
   let inserted;
   try {
@@ -109,16 +93,17 @@ export const POST = endpoint(async (request: Request) => {
     const stored = await findArticle();
     if (
       stored &&
+      !stored.deleted &&
       stored.publishHash === digest &&
       JSON.stringify(stored.photos) === JSON.stringify(record.photos)
     )
       return json({ article: publicArticle(stored) });
-    await cleanup();
+    await deleteNewsObjects(attemptedKeys);
     if (stored) return replay(stored, digest);
     throw error;
   }
   if (inserted.length) return json({ article: publicArticle(record) }, 201);
-  await cleanup();
+  await deleteNewsObjects(attemptedKeys);
   const winner = await findArticle();
   if (winner) return replay(winner, digest);
   throw new ServiceError(

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ChangeEvent,
@@ -14,10 +15,14 @@ import {
   MAX_PHOTOS,
   PHOTO_MIME_TYPES,
 } from "@/lib/news-photos";
-import { errorMessage, requestJson } from "./services/api";
+import type { AdminNewsArticle } from "@/lib/editorial";
+import { errorMessage, requestJson, ServiceError } from "./services/api";
 import "./news-composer.css";
 
-type DraftPhoto = { id: string; file: File; alt: string };
+type DraftPhoto = { id: string; alt: string } & (
+  | { file: File }
+  | { url: string; size: number }
+);
 const mib = 1024 * 1024;
 const photoExtensions = [".jpg", ".jpeg", ".jfif", ".png", ".webp"];
 const accepted = [...PHOTO_MIME_TYPES, "image/pjpeg", ...photoExtensions].join(
@@ -45,8 +50,8 @@ function Thumbnail({ file }: { file: File }) {
   return url ? <img className="composer-thumbnail" src={url} alt="" /> : null;
 }
 
-function validateFiles(files: File[]) {
-  if (files.length > MAX_PHOTOS)
+function validateFiles(remaining: DraftPhoto[], files: File[]) {
+  if (remaining.length + files.length > MAX_PHOTOS)
     return `사진은 최대 ${MAX_PHOTOS}장까지 첨부할 수 있습니다.`;
   for (const file of files) {
     if (!isPhotoFile(file))
@@ -56,17 +61,43 @@ function validateFiles(files: File[]) {
     if (file.size > MAX_PHOTO_BYTES)
       return `‘${file.name}’이 사진당 ${MAX_PHOTO_BYTES / mib} MiB 제한을 초과했습니다.`;
   }
-  const total = files.reduce((sum, file) => sum + file.size, 0);
+  const remainingBytes = remaining.reduce(
+    (sum, photo) => sum + ("file" in photo ? photo.file.size : photo.size),
+    0,
+  );
+  const total = files.reduce((sum, file) => sum + file.size, remainingBytes);
   return total > MAX_PHOTO_TOTAL_BYTES
     ? `첨부 사진의 합계는 ${MAX_PHOTO_TOTAL_BYTES / mib} MiB 이하여야 합니다.`
     : "";
 }
 
-export function NewsComposer({ onPublished }: { onPublished: () => void }) {
-  const [photos, setPhotos] = useState<DraftPhoto[]>([]);
+export function NewsComposer({
+  article,
+  onPublished,
+  onCancel,
+  onReload,
+  onSubmitting,
+}: {
+  article?: AdminNewsArticle;
+  onPublished: () => void;
+  onCancel?: () => void;
+  onReload?: () => void;
+  onSubmitting?: (busy: boolean) => void;
+}) {
+  const [photos, setPhotos] = useState<DraftPhoto[]>(
+    () =>
+      article?.photos.map(({ id, url, alt, size }) => ({
+        id,
+        url,
+        alt,
+        size,
+      })) ?? [],
+  );
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const photoHelpId = useId();
   const inFlight = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
@@ -74,7 +105,7 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
 
   function changed() {
     requestId.current = null;
-    setError("");
+    if (!conflict) setError("");
     setStatus("");
   }
 
@@ -92,10 +123,7 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
     replaceId.current = null;
     if (!selected.length || inFlight.current) return;
     const unchanged = photos.filter((photo) => photo.id !== replacing);
-    const invalid = validateFiles([
-      ...unchanged.map((photo) => photo.file),
-      ...selected,
-    ]);
+    const invalid = validateFiles(unchanged, selected);
     if (invalid) {
       setError(invalid);
       setStatus("");
@@ -115,47 +143,90 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
     );
   }
 
+  function movePhoto(index: number, offset: number) {
+    const target = index + offset;
+    if (target < 0 || target >= photos.length) return;
+    const next = [...photos];
+    [next[index], next[target]] = [next[target], next[index]];
+    changed();
+    setPhotos(next);
+  }
+
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || conflict) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    for (const { file, alt } of photos) {
-      data.append("photos", file);
-      data.append("photoAlts", alt.trim());
-    }
+    let upload = 0;
+    const order = photos.map((photo) => {
+      const alt = photo.alt.trim();
+      if ("file" in photo) {
+        data.append("photos", photo.file);
+        data.append("photoAlts", alt);
+        return { upload: upload++ };
+      }
+      return { id: photo.id, alt };
+    });
+    if (article) data.set("photoOrder", JSON.stringify(order));
     requestId.current ??= crypto.randomUUID();
     inFlight.current = true;
     setSaving(true);
+    onSubmitting?.(true);
     setError("");
     setStatus(
-      photos.length
-        ? `사진 ${photos.length}장과 소식을 게시하고 있습니다…`
-        : "소식을 게시하고 있습니다…",
+      article
+        ? "변경 사항을 저장하고 있습니다…"
+        : photos.length
+          ? `사진 ${photos.length}장과 소식을 게시하고 있습니다…`
+          : "소식을 게시하고 있습니다…",
     );
     try {
-      await requestJson("/api/admin/news", {
-        method: "POST",
-        headers: { "Idempotency-Key": requestId.current },
+      const url = article
+        ? `/api/admin/news/${encodeURIComponent(article.id)}`
+        : "/api/admin/news";
+      await requestJson(url, {
+        method: article ? "PATCH" : "POST",
+        headers: {
+          "Idempotency-Key": requestId.current,
+          ...(article && { "If-Match": `"${article.revision}"` }),
+        },
         body: data,
       });
       form.reset();
       setPhotos([]);
       requestId.current = null;
-      setStatus("동문회 소식을 게시했습니다.");
+      setStatus(
+        article ? "소식을 수정했습니다." : "동문회 소식을 게시했습니다.",
+      );
       onPublished();
     } catch (err) {
       setStatus("");
       setError(errorMessage(err));
+      if (
+        article &&
+        err instanceof ServiceError &&
+        (err.status === 409 || err.status === 404)
+      )
+        setConflict(true);
     } finally {
       inFlight.current = false;
       setSaving(false);
+      onSubmitting?.(false);
     }
   }
 
+  const Container = article ? "section" : "details";
   return (
-    <details className="interior-panel news-composer">
-      <summary>새 소식 작성</summary>
+    <Container
+      className={
+        article ? "news-composer composer-edit" : "interior-panel news-composer"
+      }
+    >
+      {article ? (
+        <h4 className="member-title">소식 수정</h4>
+      ) : (
+        <summary>새 소식 작성</summary>
+      )}
       <form
         className="interior-form"
         onSubmit={publish}
@@ -166,30 +237,47 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
         <fieldset className="composer-fields" disabled={saving}>
           <label>
             제목
-            <input name="title" maxLength={120} required />
+            <input
+              name="title"
+              defaultValue={article?.title}
+              maxLength={120}
+              required
+            />
           </label>
           <label>
             분류
             <input
               name="category"
-              defaultValue="동문회 소식"
+              defaultValue={article?.category ?? "동문회 소식"}
               maxLength={20}
               required
             />
           </label>
           <label>
             요약
-            <textarea name="summary" maxLength={200} rows={2} required />
+            <textarea
+              name="summary"
+              defaultValue={article?.summary}
+              maxLength={200}
+              rows={2}
+              required
+            />
           </label>
           <label>
             본문
-            <textarea name="body" maxLength={8000} rows={7} required />
+            <textarea
+              name="body"
+              defaultValue={article?.body}
+              maxLength={8000}
+              rows={7}
+              required
+            />
           </label>
           <fieldset className="composer-attachments">
             <legend>
               첨부 사진 <small>(선택)</small>
             </legend>
-            <p id="news-photo-help" className="member-help">
+            <p id={photoHelpId} className="member-help">
               JPEG(JFIF 포함), PNG, WebP · 최대 {MAX_PHOTOS}장 · 사진당{" "}
               {MAX_PHOTO_BYTES / mib} MiB, 전체 {MAX_PHOTO_TOTAL_BYTES / mib}{" "}
               MiB 이하. 첫 번째 사진은 소식 목록의 대표 사진으로 표시됩니다.
@@ -209,12 +297,22 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
                 {photos.map((photo, index) => (
                   <li key={photo.id}>
                     <div className="composer-photo-head">
-                      <Thumbnail file={photo.file} />
+                      {"file" in photo ? (
+                        <Thumbnail file={photo.file} />
+                      ) : (
+                        <img
+                          className="composer-thumbnail"
+                          src={photo.url}
+                          alt=""
+                        />
+                      )}
                       <div>
                         <strong>
                           {index === 0 ? "대표 사진" : `사진 ${index + 1}`}
                         </strong>
-                        <span>{photo.file.name}</span>
+                        <span>
+                          {"file" in photo ? photo.file.name : "기존 첨부 사진"}
+                        </span>
                         <div className="composer-photo-actions">
                           <button
                             type="button"
@@ -235,6 +333,26 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
                           >
                             삭제
                           </button>
+                          {photos.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={`사진 ${index + 1} 앞으로 이동`}
+                                disabled={index === 0}
+                                onClick={() => movePhoto(index, -1)}
+                              >
+                                앞으로
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`사진 ${index + 1} 뒤로 이동`}
+                                disabled={index === photos.length - 1}
+                                onClick={() => movePhoto(index, 1)}
+                              >
+                                뒤로
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -265,7 +383,7 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
               type="button"
               onClick={() => openPicker(null)}
               disabled={photos.length >= MAX_PHOTOS}
-              aria-describedby="news-photo-help"
+              aria-describedby={photoHelpId}
             >
               사진 추가 ({photos.length}/{MAX_PHOTOS})
             </button>
@@ -276,15 +394,46 @@ export function NewsComposer({ onPublished }: { onPublished: () => void }) {
             {error}
           </p>
         )}
-        <button className="interior-primary" type="submit" disabled={saving}>
-          {saving ? "게시 중…" : "공개 게시"}
-        </button>
+        <div className="member-row">
+          <button
+            className="interior-primary"
+            type="submit"
+            disabled={saving || conflict}
+          >
+            {article
+              ? saving
+                ? "저장 중…"
+                : "수정 사항 저장"
+              : saving
+                ? "게시 중…"
+                : "공개 게시"}
+          </button>
+          {conflict && onReload && (
+            <button
+              type="button"
+              className="interior-secondary"
+              onClick={onReload}
+            >
+              작성 중인 수정 내용 버리고 다시 불러오기
+            </button>
+          )}
+          {onCancel && (
+            <button
+              type="button"
+              className="interior-secondary"
+              disabled={saving}
+              onClick={onCancel}
+            >
+              수정 취소
+            </button>
+          )}
+        </div>
         {status && (
           <p role="status" className="interior-feedback">
             {status}
           </p>
         )}
       </form>
-    </details>
+    </Container>
   );
 }

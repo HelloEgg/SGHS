@@ -12,6 +12,18 @@ export type Article = NewsSummary & {
   photos?: { url: string; alt: string }[];
 };
 
+export type AdminNewsPhoto = {
+  id: string;
+  url: string;
+  alt: string;
+  size: number;
+};
+export type AdminNewsArticle = NewsSummary & {
+  body: string;
+  revision: number;
+  photos: AdminNewsPhoto[];
+};
+
 export const evergreenArticles: Article[] = [
   {
     id: "membership-guide",

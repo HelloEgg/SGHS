@@ -24,6 +24,7 @@ npm run build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_closed_blizzard.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_member_field_visibility.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_news_photos.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_editable_news.sql
 ```
 
 로컬 설정 파일을 만들고 개발 서버를 시작합니다. 복사 명령은 이미 존재하는 설정 파일을 보호합니다.
@@ -42,6 +43,8 @@ npm run dev
 3. `/account`에서 승인 대기 상태를 확인한 후 `/admin`에서 해당 신청을 승인합니다. 승인된 계정으로 `/gpt`에서 학교 표어를 묻거나 가입할 때 입력한 기수로 동문을 검색합니다.
 
 동문 검색과 항목별 공개 설정을 자동으로 확인하려면 `npm run build` 후 `npm run test:directory`를 실행합니다. 테스트는 별도의 로컬 DB와 가상 회원을 사용합니다.
+
+사진이 있는 소식의 게시·수정·삭제와 권한 검사는 빌드 후 `npm run test:news`로 확인합니다. 이 검사는 임시 DB와 파일 저장소를 사용합니다.
 
 모의 로그인은 개인 PC의 `npm run dev`에서 제공합니다. `npm start`는 빌드한 Worker를 미리 보는 명령입니다. 운영 서비스의 로그인은 Sites가 담당합니다.
 
@@ -77,7 +80,8 @@ npm run dev
 ## 콘텐츠와 자료
 
 - [관리자 페이지](https://sghs-alumni-journal.cozy-cod-5480.chatgpt.site/admin)의 **동문회 소식 → 새 소식 작성 → 사진 추가**에서 JPEG(`.jpg`, `.jpeg`, `.jfif`), PNG, WebP 사진을 최대 5장까지 첨부할 수 있습니다. 한 장은 5 MiB, 합계는 15 MiB까지입니다. 첫 사진은 홈페이지와 소식 목록의 대표 사진으로 표시됩니다. 글을 열면 첨부한 사진과 설명을 모두 볼 수 있습니다.
+- 이미 게시한 글은 같은 목록에서 **수정**을 눌러 제목, 분류, 요약, 본문, 사진을 변경합니다. 사진을 추가·교체·삭제하고 설명도 수정할 수 있습니다. 게시물을 내리려면 **삭제**를 누르고 글 제목을 확인한 뒤 삭제를 확정합니다.
 - 학교 사진과 로고는 제공받은 원본을 사용했습니다. 스크롤 로고 연출은 [입장 화면](components/BrandEntrance.tsx)에서 수정할 수 있습니다.
-- [정관 페이지](app/charter/page.tsx)는 공식 정관 원문이 전달될 때까지 홈페이지 운영 기준을 담은 초안을 표시합니다. [기본 안내 기사](lib/editorial.ts) 외에 운영진이 게시하는 새 소식은 DB에 저장됩니다.
+- [정관 페이지](app/charter/page.tsx)는 공식 정관 원문이 전달될 때까지 홈페이지 운영 기준을 담은 초안을 표시합니다. 소식 목록에는 [기본 안내 기사](lib/editorial.ts) 세 편이 처음 등록됩니다. 운영진은 이 글들도 관리자 페이지에서 수정하거나 삭제할 수 있습니다.
 - 소식에 사용한 이미지는 내용을 설명하는 예시 사진입니다. [Pexels 267885](https://images.pexels.com/photos/267885/pexels-photo-267885.jpeg) · [Pexels 7972949](https://images.pexels.com/photos/7972949/pexels-photo-7972949.jpeg) · [Pexels 46274](https://images.pexels.com/photos/46274/pexels-photo-46274.jpeg)
 - Pretendard와 Noto Serif KR은 SIL Open Font License 1.1로 배포됩니다. [Pretendard 라이선스](public/fonts/Pretendard-LICENSE.txt) · [Noto Serif KR 라이선스](public/fonts/NotoSerifKR-LICENSE.txt)

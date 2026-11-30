@@ -47,7 +47,7 @@ function DonationReceipt({ order }: { order: Donation }) {
   );
 }
 
-export function Donate() {
+export function Donate({ guideTitle }: { guideTitle?: string }) {
   const [choice, setChoice] = useState<number | "custom">(min);
   const [custom, setCustom] = useState("");
   const [cardEnabled, setCardEnabled] = useState(false);
@@ -262,9 +262,11 @@ export function Donate() {
             <strong>
               {won(Number.isSafeInteger(amount) && amount > 0 ? amount : 0)}
             </strong>
-            <a href="/news/donation-guide">
-              기부 참여 안내 <ArrowUpRight size={16} />
-            </a>
+            {guideTitle && (
+              <a href="/news/donation-guide">
+                {guideTitle} <ArrowUpRight size={16} />
+              </a>
+            )}
           </aside>
         </div>
       )}
